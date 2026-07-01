@@ -72,6 +72,16 @@ class Detroll(callbacks.Plugin):
         return re.sub(r'\s+', ' ', cleaned)
 
 
+    def content_type(self, response):
+        """Return the response's Content-Type, defaulting to text/html.
+
+        Some servers omit the Content-Type header entirely (issue #5).
+        getheader() then returns None and the plain "in" checks below blow
+        up with a TypeError, so fall back to treating the body as HTML.
+        """
+        return response.info().getheader('Content-Type') or 'text/html'
+
+
     def doPrivmsg(self, irc, msg):
         if ircmsgs.isCtcp(msg) and not ircmsgs.isAction(msg):
             return
@@ -105,7 +115,7 @@ class Detroll(callbacks.Plugin):
                 irc.queueMsg(ircmsgs.privmsg(channel, reply))
                 return
             html = response.read(MAXSIZE)
-            contenttype = response.info().getheader('Content-Type')
+            contenttype = self.content_type(response)
             if 'text/html' in contenttype:
                 # Scrub potentially malformed HTML with lxml first
                 try:
@@ -128,7 +138,7 @@ class Detroll(callbacks.Plugin):
     def parse(self, url, response, html):
         code = response.code
         finalurl = response.url
-        contenttype = response.info().getheader('Content-Type')
+        contenttype = self.content_type(response)
         size = self.sizeof_fmt(response.info().getheader('Content-Length'))
         options = {}
         charset = contenttype.split('charset=')

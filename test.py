@@ -32,5 +32,29 @@ from supybot.test import *
 class DetrollTestCase(PluginTestCase):
     plugins = ('Detroll',)
 
+    def testContentTypeDefaultsToHtml(self):
+        # Regression test for issue #5: some servers send no Content-Type
+        # header at all. getheader() then returns None and the "in" checks
+        # raise a TypeError; content_type() must fall back to text/html.
+        class FakeInfo(object):
+            def __init__(self, ct):
+                self._ct = ct
+            def getheader(self, name, default=None):
+                if name == 'Content-Type':
+                    return self._ct
+                return default
+        class FakeResponse(object):
+            def __init__(self, ct):
+                self._info = FakeInfo(ct)
+            def info(self):
+                return self._info
+        cb = self.irc.getCallback('Detroll')
+        self.assertEqual(cb.content_type(FakeResponse(None)), 'text/html')
+        self.assertEqual(
+            cb.content_type(FakeResponse('image/png')), 'image/png')
+        self.assertEqual(
+            cb.content_type(FakeResponse('text/html; charset=utf-8')),
+            'text/html; charset=utf-8')
+
 
 # vim:set shiftwidth=4 tabstop=4 expandtab textwidth=79:
