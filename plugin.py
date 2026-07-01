@@ -72,6 +72,21 @@ class Detroll(callbacks.Plugin):
         return re.sub(r'\s+', ' ', cleaned)
 
 
+    def charset_from_contenttype(self, contenttype):
+        """Return the charset declared in a Content-Type header, or None.
+
+        e.g. 'text/html; charset=utf-8' -> 'utf-8', 'text/html' -> None.
+        """
+        if not contenttype:
+            return None
+        parts = contenttype.split('charset=')
+        if len(parts) == 2:
+            # Trim anything after the charset (further parameters) and any
+            # surrounding quotes/whitespace.
+            return parts[1].split(';')[0].strip().strip('"\'') or None
+        return None
+
+
     def doPrivmsg(self, irc, msg):
         if ircmsgs.isCtcp(msg) and not ircmsgs.isAction(msg):
             return
@@ -106,6 +121,20 @@ class Detroll(callbacks.Plugin):
                 return
             html = response.read(MAXSIZE)
             contenttype = response.info().getheader('Content-Type')
+            # Decode the response body using the charset declared in the
+            # Content-Type header *before* handing it to the (byte oriented)
+            # HTML parsers.  Without this lxml assumes latin-1 and mangles
+            # non-ascii page titles, e.g. "GitHub Â· Social Coding" instead
+            # of "GitHub \xb7 Social Coding" (issue #2, a regression from the
+            # switch to lxml).
+            charset = self.charset_from_contenttype(contenttype)
+            if charset:
+                try:
+                    html = html.decode(charset, 'replace')
+                except (LookupError, ValueError):
+                    # Unknown/garbage charset: leave the bytes untouched and
+                    # let the downstream parsers do their best.
+                    pass
             if 'text/html' in contenttype:
                 # Scrub potentially malformed HTML with lxml first
                 try:

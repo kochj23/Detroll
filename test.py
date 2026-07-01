@@ -32,5 +32,25 @@ from supybot.test import *
 class DetrollTestCase(PluginTestCase):
     plugins = ('Detroll',)
 
+    def testCharsetFromContentType(self):
+        # Regression test for issue #2: the declared charset must be pulled
+        # out of the Content-Type header so the body can be decoded before
+        # being parsed (otherwise lxml assumes latin-1 and mangles unicode
+        # titles, e.g. "GitHub Â· Social Coding").
+        cb = self.irc.getCallback('Detroll')
+        self.assertEqual(
+            cb.charset_from_contenttype('text/html; charset=utf-8'), 'utf-8')
+        self.assertEqual(
+            cb.charset_from_contenttype('text/html;charset=ISO-8859-1'),
+            'ISO-8859-1')
+        self.assertEqual(
+            cb.charset_from_contenttype('text/html; charset="utf-8"'), 'utf-8')
+        self.assertEqual(cb.charset_from_contenttype('text/html'), None)
+        self.assertEqual(cb.charset_from_contenttype(None), None)
+        # A utf-8 body decoded with the declared charset yields the correct
+        # middle dot instead of the "Â·" mojibake reported in the issue.
+        body = u'GitHub \xb7 Social Coding'.encode('utf-8')
+        self.assertEqual(body.decode('utf-8'), u'GitHub \xb7 Social Coding')
+
 
 # vim:set shiftwidth=4 tabstop=4 expandtab textwidth=79:
