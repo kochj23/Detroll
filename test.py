@@ -32,5 +32,23 @@ from supybot.test import *
 class DetrollTestCase(PluginTestCase):
     plugins = ('Detroll',)
 
+    def testStripFragment(self):
+        # Regression test for issue #3: a link that only differs from the
+        # final URL by its #fragment must not be reported as a redirect.
+        cb = self.irc.getCallback('Detroll')
+        self.assertEqual(
+            cb.strip_fragment('https://wiki.mozilla.org/Buildbot/Talos#tp5'),
+            'https://wiki.mozilla.org/Buildbot/Talos')
+        # A request URL with a fragment and the fragment-less URL the server
+        # actually resolves to compare equal once fragments are stripped.
+        self.assertEqual(
+            cb.strip_fragment('https://wiki.mozilla.org/Buildbot/Talos#tp5'),
+            cb.strip_fragment('https://wiki.mozilla.org/Buildbot/Talos'))
+        # URLs without a fragment are returned unchanged, and query strings
+        # are preserved.
+        self.assertEqual(
+            cb.strip_fragment('http://example.com/a?b=c'),
+            'http://example.com/a?b=c')
+
 
 # vim:set shiftwidth=4 tabstop=4 expandtab textwidth=79:

@@ -72,6 +72,16 @@ class Detroll(callbacks.Plugin):
         return re.sub(r'\s+', ' ', cleaned)
 
 
+    def strip_fragment(self, url):
+        """Return url without its #fragment.
+
+        The fragment is a purely client-side anchor and is never sent to
+        the server, so it must be ignored when deciding whether a request
+        was redirected (issue #3).
+        """
+        return urlparse.urlunsplit(urlparse.urlsplit(url)[0:4] + ('',))
+
+
     def doPrivmsg(self, irc, msg):
         if ircmsgs.isCtcp(msg) and not ircmsgs.isAction(msg):
             return
@@ -145,7 +155,10 @@ class Detroll(callbacks.Plugin):
         if code != 200:
             statusinfo.append(str(code))
 
-        if url != finalurl:
+        # Compare the request and final URLs with fragments stripped: the
+        # fragment (e.g. #tp5) is never sent to the server, so a link that
+        # only differs by its fragment is not actually a redirect (issue #3).
+        if self.strip_fragment(url) != self.strip_fragment(finalurl):
             finalurl = urlparse.urlparse(finalurl).hostname
             statusinfo.append('R: {0}'.format(finalurl))
 
